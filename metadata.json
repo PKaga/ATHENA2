@@ -1,0 +1,6 @@
+{
+  "name": "Athena N1MM+ Contest Analytics",
+  "description": "High-contrast N1MM+ contest analytics dashboard with Athena-style dual-axis charts, historical contest comparison, live data streaming, and Python PyQt5 desktop source.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,36 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --accent-primary: #2563eb;
+  --chart-bar: #93c5fd;
+  --chart-bar-border: #1d4ed8;
+  --chart-acc: #dc2626;
+  --chart-comp: #0f766e;
+  --chart-goal: #d97706;
+}
+
+.dark {
+  --accent-primary: #3b82f6;
+  --chart-bar: #1e40af;
+  --chart-bar-border: #60a5fa;
+  --chart-acc: #f87171;
+  --chart-comp: #2dd4bf;
+  --chart-goal: #fbbf24;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
