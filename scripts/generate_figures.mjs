@@ -87,10 +87,9 @@ class MvgCanvas {
   }
 
   render(name) {
-    const mvgPath = path.join(OUT_DIR, `${name}.mvg`);
     const pngPath = path.join(OUT_DIR, `${name}.png`);
-    fs.writeFileSync(mvgPath, this.cmds.join('\n'), 'utf8');
-    execFileSync('convert', ['-size', `${this.w}x${this.h}`, `xc:${this.bg}`, '-draw', `@${mvgPath}`, pngPath]);
+    const mvgContent = this.cmds.join('\n');
+    execFileSync('convert', ['-size', `${this.w}x${this.h}`, `xc:${this.bg}`, '-draw', mvgContent, pngPath]);
     return pngPath;
   }
 }
@@ -166,7 +165,7 @@ function drawMiniChart(c, x, y, w, h, title, bandLabel, bars, accPts, compPts, d
   const c = new MvgCanvas(1280, 760, '#090d16');
   c.rect(0, 0, 210, 760, { fill: '#111827', stroke: '#334155', sw: 1 });
   c.text(18, 34, 'Athena Contest', { size: 16, color: '#f8fafc', bold: true });
-  c.text(18, 52, 'N1MM+ & DXLog', { size: 11, color: '#94a3b8' });
+  c.text(18, 52, 'N1MM+, DXLog & Win-Test', { size: 10.5, color: '#94a3b8' });
   c.line(0, 68, 210, 68, { stroke: '#334155' });
 
   c.rect(12, 84, 186, 36, { fill: '#3b82f6', rx: 5 });
@@ -194,23 +193,24 @@ function drawMiniChart(c, x, y, w, h, title, bandLabel, bars, accPts, compPts, d
   c.text(1198, 27, 'Download PyQt5', { size: 11, color: '#ffffff', bold: true, align: 'center' });
 
   c.rect(210, 46, 1070, 42, { fill: '#0f172a', stroke: '#334155' });
-  c.rect(220, 54, 198, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
-  c.rect(222, 56, 102, 22, { fill: '#3b82f6', rx: 3 });
-  c.text(273, 71, 'N1MM+ (.s3db)', { size: 9.5, color: '#ffffff', bold: true, align: 'center' });
-  c.text(370, 71, 'DXLog (.dxn)', { size: 9.5, color: '#cbd5e1', bold: true, align: 'center' });
+  c.rect(218, 54, 246, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
+  c.rect(220, 56, 78, 22, { fill: '#3b82f6', rx: 3 });
+  c.text(259, 71, 'N1MM+', { size: 9.5, color: '#ffffff', bold: true, align: 'center' });
+  c.text(335, 71, 'DXLog', { size: 9.5, color: '#cbd5e1', bold: true, align: 'center' });
+  c.text(418, 71, 'Win-Test', { size: 9.5, color: '#cbd5e1', bold: true, align: 'center' });
 
-  c.rect(426, 54, 166, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
-  c.text(435, 71, '2026-11-28 CQWWCW', { size: 10, color: '#f8fafc', bold: true });
-  c.text(598, 71, 'vs', { size: 10, color: '#94a3b8' });
-  c.rect(614, 54, 166, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
-  c.text(623, 71, '2025-11-29 CQWWCW', { size: 10, color: '#2dd4bf' });
+  c.rect(470, 54, 150, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
+  c.text(478, 71, '2026 CQWWCW', { size: 9.5, color: '#f8fafc', bold: true });
+  c.text(626, 71, 'vs', { size: 9.5, color: '#94a3b8' });
+  c.rect(642, 54, 158, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
+  c.text(650, 71, '2025 (Win-Test)', { size: 9.5, color: '#2dd4bf' });
 
-  c.rect(788, 54, 52, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
-  c.text(814, 71, '2 min', { size: 10, color: '#f8fafc', mono: true, align: 'center' });
-  c.rect(848, 54, 62, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
-  c.text(879, 71, 'QSOs', { size: 10, color: '#f8fafc', align: 'center' });
-  c.rect(918, 54, 64, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
-  c.text(950, 71, 'Scaling', { size: 10, color: '#f8fafc', align: 'center' });
+  c.rect(806, 54, 48, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
+  c.text(830, 71, '2 min', { size: 9.5, color: '#f8fafc', mono: true, align: 'center' });
+  c.rect(860, 54, 58, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
+  c.text(889, 71, 'QSOs', { size: 9.5, color: '#f8fafc', align: 'center' });
+  c.rect(924, 54, 60, 26, { fill: '#1e293b', stroke: '#475569', rx: 4 });
+  c.text(954, 71, 'Scaling', { size: 9.5, color: '#f8fafc', align: 'center' });
   ['Total', '28', '21', '14', '7', '3,5'].forEach((lbl, idx) => {
     const bx = 992 + idx * 45;
     c.rect(bx, 54, 40, 26, { fill: '#3b82f6', rx: 4 });
@@ -231,7 +231,7 @@ function drawMiniChart(c, x, y, w, h, title, bandLabel, bars, accPts, compPts, d
   c.text(454, 743, '42s', { size: 11, color: '#cbd5e1', mono: true });
   c.rect(490, 727, 96, 24, { fill: '#1e293b', stroke: '#475569', rx: 4 });
   c.text(538, 743, 'Update now!', { size: 11, color: '#f8fafc', bold: true, align: 'center' });
-  c.text(1260, 743, '1,284 QSOs · 2 min poll · Comparing 2025-11-29 CQWWCW', { size: 11, color: '#94a3b8', mono: true, align: 'right' });
+  c.text(1260, 743, '1,284 QSOs · 2 min poll · Comparing 2025-11-29 CQWWCW (Win-Test)', { size: 11, color: '#94a3b8', mono: true, align: 'right' });
 
   c.render('fig1_main_dashboard_dark');
 }
@@ -240,13 +240,13 @@ function drawMiniChart(c, x, y, w, h, title, bandLabel, bars, accPts, compPts, d
 {
   const c = new MvgCanvas(1200, 720, '#f8fafc');
   c.rect(24, 20, 1152, 44, { fill: '#ffffff', stroke: '#cbd5e1', rx: 6 });
-  c.text(44, 47, 'Contest Comparison View (Athena Classic Light Mode)', { size: 15, color: '#0f172a', bold: true });
-  c.text(1156, 47, '2026-11-28 CQWWCW vs 2025-11-29 CQWWCW', { size: 11, color: '#475569', mono: true, align: 'right' });
+  c.text(44, 47, 'Contest Comparison View (Cross-Program: N1MM+ vs Win-Test)', { size: 15, color: '#0f172a', bold: true });
+  c.text(1156, 47, '2026 CQWWCW (N1MM+) vs 2025 CQWWCW (Win-Test)', { size: 11, color: '#475569', mono: true, align: 'right' });
 
   const kpis = [
-    [24, 'Ongoing Contest', '1,284', '2026-11-28 CQWWCW · QSOs', '#0f172a', '#64748b'],
-    [316, 'Older Comparison', '1,124', '2025-11-29 CQWWCW · QSOs', '#0f172a', '#64748b'],
-    [608, 'Net Variance', '+160', '+14.2% ahead of prior contest', '#16a34a', '#16a34a'],
+    [24, 'Ongoing Contest', '1,284', '2026 CQWWCW (N1MM+) · QSOs', '#0f172a', '#64748b'],
+    [316, 'Older Comparison', '1,124', '2025 CQWWCW (Win-Test) · QSOs', '#0f172a', '#64748b'],
+    [608, 'Net Variance', '+160', '+14.2% ahead of Win-Test baseline', '#16a34a', '#16a34a'],
     [900, 'Peak Hourly Rate', '82 / hr', '42 active hours logged', '#0f172a', '#64748b'],
   ];
   kpis.forEach(([kx, lbl, val, sub, vc, sc]) => {
@@ -256,7 +256,7 @@ function drawMiniChart(c, x, y, w, h, title, bandLabel, bars, accPts, compPts, d
     c.text(kx + 18, 154, sub, { size: 11, color: sc });
   });
 
-  drawMiniChart(c, 24, 180, 1152, 290, 'ALL BANDS ACCUMULATED COMPARISON : QSOs', 'Elapsed Contest Hours (Solid Red = 2026 Current, Dashed Teal = 2025 Older)', [68,54,48,66,42,58,34,12,8,38,78,56,48,30,44,62,51,38], [68,122,170,236,278,336,370,382,390,428,506,562,610,640,684,746,797,835], [55,105,152,208,248,296,326,336,344,378,442,492,535,565,602,654,698,732], false);
+  drawMiniChart(c, 24, 180, 1152, 290, 'ALL BANDS ACCUMULATED COMPARISON : QSOs', 'Elapsed Contest Hours (Solid Red = 2026 N1MM+, Dashed Teal = 2025 Win-Test)', [68,54,48,66,42,58,34,12,8,38,78,56,48,30,44,62,51,38], [68,122,170,236,278,336,370,382,390,428,506,562,610,640,684,746,797,835], [55,105,152,208,248,296,326,336,344,378,442,492,535,565,602,654,698,732], false);
 
   c.rect(24, 486, 1152, 214, { fill: '#ffffff', stroke: '#cbd5e1', rx: 6 });
   c.rect(24, 486, 1152, 34, { fill: '#f1f5f9', stroke: '#cbd5e1', rx: 4 });
@@ -386,58 +386,65 @@ function drawMiniChart(c, x, y, w, h, title, bandLabel, bars, accPts, compPts, d
 
 // FIGURE 4: Architecture & Switchable Pipeline
 {
-  const c = new MvgCanvas(1200, 520, '#ffffff');
-  c.text(600, 40, 'Switchable Data Pipeline: N1MM+ (.s3db), DXLog.net (.dxn) & UDP Streaming', { size: 17, color: '#0f172a', bold: true, align: 'center' });
+  const c = new MvgCanvas(1200, 560, '#ffffff');
+  c.text(600, 38, 'Switchable Pipeline: N1MM+ (.s3db), DXLog.net (.dxn), Win-Test (.adi/.log/.csv) & UDP', { size: 16, color: '#0f172a', bold: true, align: 'center' });
 
-  c.rect(40, 76, 290, 114, { fill: '#eff6ff', stroke: '#2563eb', sw: 1.8, rx: 8 });
-  c.text(60, 104, 'N1MM Logger+ (.s3db)', { size: 14, color: '#1e3a8a', bold: true });
-  c.text(60, 128, 'Tables: ContestInstance, DXLOG', { size: 11, color: '#1e40af', mono: true });
-  c.text(60, 150, 'Multi-contest SQLite database', { size: 11, color: '#334155' });
-  c.text(60, 170, 'Read-only URI + lock-safe copy', { size: 11, color: '#334155' });
+  c.rect(40, 66, 290, 104, { fill: '#eff6ff', stroke: '#2563eb', sw: 1.8, rx: 8 });
+  c.text(58, 92, 'N1MM Logger+ (.s3db)', { size: 13.5, color: '#1e3a8a', bold: true });
+  c.text(58, 114, 'Tables: ContestInstance, DXLOG', { size: 10.5, color: '#1e40af', mono: true });
+  c.text(58, 134, 'Multi-contest SQLite database', { size: 10.5, color: '#334155' });
+  c.text(58, 152, 'Read-only URI + lock-safe copy', { size: 10.5, color: '#334155' });
 
-  c.rect(40, 212, 290, 114, { fill: '#f0fdfa', stroke: '#0f766e', sw: 1.8, rx: 8 });
-  c.text(60, 240, 'DXLog.net (.dxn)', { size: 14, color: '#134e4a', bold: true });
-  c.text(60, 264, 'Tables: QSO / QSOs, Contest', { size: 11, color: '#0f766e', mono: true });
-  c.text(60, 286, 'Automatic schema detection', { size: 11, color: '#334155' });
-  c.text(60, 306, 'Supports Mult1/2/3 & band maps', { size: 11, color: '#334155' });
+  c.rect(40, 184, 290, 104, { fill: '#f0fdfa', stroke: '#0f766e', sw: 1.8, rx: 8 });
+  c.text(58, 210, 'DXLog.net (.dxn)', { size: 13.5, color: '#134e4a', bold: true });
+  c.text(58, 232, 'Tables: QSO / QSOs, Contest', { size: 10.5, color: '#0f766e', mono: true });
+  c.text(58, 252, 'Automatic schema detection', { size: 10.5, color: '#334155' });
+  c.text(58, 270, 'Supports Mult1/2/3 & band maps', { size: 10.5, color: '#334155' });
 
-  c.rect(40, 348, 290, 114, { fill: '#fffbeb', stroke: '#d97706', sw: 1.8, rx: 8 });
-  c.text(60, 376, 'Real-Time UDP Broadcast', { size: 14, color: '#78350f', bold: true });
-  c.text(60, 400, 'UDP Port 12060 (<contactinfo>)', { size: 11, color: '#b45309', mono: true });
-  c.text(60, 422, 'Instant QSO ingestion (N1MM+/DXLog)', { size: 11, color: '#334155' });
-  c.text(60, 442, 'Combined with 2m / 5m poll timer', { size: 11, color: '#334155' });
+  c.rect(40, 302, 290, 104, { fill: '#faf5ff', stroke: '#7c3aed', sw: 1.8, rx: 8 });
+  c.text(58, 328, 'Win-Test Exports (.adi/.log/.csv)', { size: 13.5, color: '#4c1d95', bold: true });
+  c.text(58, 350, 'MAKELOG -> ADIF, Cabrillo, CSV', { size: 10.5, color: '#6d28d9', mono: true });
+  c.text(58, 370, 'Reads APP_WINTEST_POINTS & bands', { size: 10.5, color: '#334155' });
+  c.text(58, 388, 'Prefix/band mult fallback', { size: 10.5, color: '#334155' });
 
-  c.line(330, 133, 430, 230, { stroke: '#475569', sw: 2 });
-  c.line(330, 269, 430, 269, { stroke: '#475569', sw: 2 });
-  c.line(330, 405, 430, 310, { stroke: '#475569', sw: 2 });
+  c.rect(40, 420, 290, 104, { fill: '#fffbeb', stroke: '#d97706', sw: 1.8, rx: 8 });
+  c.text(58, 446, 'Real-Time UDP Broadcast', { size: 13.5, color: '#78350f', bold: true });
+  c.text(58, 468, 'UDP Port 12060 (<contactinfo>)', { size: 10.5, color: '#b45309', mono: true });
+  c.text(58, 488, 'Instant QSO ingestion (N1MM+/DXLog)', { size: 10.5, color: '#334155' });
+  c.text(58, 506, 'Combined with 2m / 5m poll timer', { size: 10.5, color: '#334155' });
 
-  c.rect(430, 150, 320, 238, { fill: '#0f172a', stroke: '#334155', sw: 2, rx: 10 });
-  c.text(590, 186, 'Athena Normalization Engine', { size: 15, color: '#ffffff', bold: true, align: 'center' });
-  c.text(454, 218, '1. Switchable Format Detector', { size: 12, color: '#cbd5e1' });
-  c.text(454, 244, '2. Band Normalization (1.8 - 28 MHz)', { size: 12, color: '#cbd5e1' });
-  c.text(454, 270, '3. UTC Hourly & Accumulated Buckets', { size: 12, color: '#cbd5e1' });
-  c.text(454, 296, '4. Elapsed-Hour Contest Alignment', { size: 12, color: '#cbd5e1' });
-  c.text(454, 322, '5. Operator & Goal Pace Metrics', { size: 12, color: '#cbd5e1' });
-  c.text(454, 358, 'db_reader.py / n1mmParser.ts', { size: 11, color: '#60a5fa', mono: true });
+  c.line(330, 118, 430, 230, { stroke: '#475569', sw: 2 });
+  c.line(330, 236, 430, 265, { stroke: '#475569', sw: 2 });
+  c.line(330, 354, 430, 310, { stroke: '#475569', sw: 2 });
+  c.line(330, 472, 430, 355, { stroke: '#475569', sw: 2 });
 
-  c.line(750, 220, 860, 140, { stroke: '#475569', sw: 2 });
-  c.line(750, 269, 860, 269, { stroke: '#475569', sw: 2 });
-  c.line(750, 318, 860, 395, { stroke: '#475569', sw: 2 });
+  c.rect(430, 170, 320, 244, { fill: '#0f172a', stroke: '#334155', sw: 2, rx: 10 });
+  c.text(590, 206, 'Athena Normalization Engine', { size: 15, color: '#ffffff', bold: true, align: 'center' });
+  c.text(454, 238, '1. Switchable Format Detector', { size: 12, color: '#cbd5e1' });
+  c.text(454, 264, '2. Band Normalization (1.8 - 28 MHz)', { size: 12, color: '#cbd5e1' });
+  c.text(454, 290, '3. UTC Hourly & Accumulated Buckets', { size: 12, color: '#cbd5e1' });
+  c.text(454, 316, '4. Elapsed-Hour Contest Alignment', { size: 12, color: '#cbd5e1' });
+  c.text(454, 342, '5. Operator & Goal Pace Metrics', { size: 12, color: '#cbd5e1' });
+  c.text(454, 380, 'db_reader.py / n1mmParser.ts', { size: 11, color: '#60a5fa', mono: true });
 
-  c.rect(860, 84, 300, 106, { fill: '#f8fafc', stroke: '#475569', sw: 1.5, rx: 8 });
-  c.text(880, 114, 'PyQt5 Desktop App (.exe)', { size: 14, color: '#0f172a', bold: true });
-  c.text(880, 138, 'Native QPainter dual-axis charts', { size: 11, color: '#475569' });
-  c.text(880, 160, 'Built via build_exe.bat', { size: 11, color: '#2563eb', mono: true });
+  c.line(750, 240, 860, 146, { stroke: '#475569', sw: 2 });
+  c.line(750, 292, 860, 292, { stroke: '#475569', sw: 2 });
+  c.line(750, 344, 860, 438, { stroke: '#475569', sw: 2 });
 
-  c.rect(860, 216, 300, 106, { fill: '#f8fafc', stroke: '#475569', sw: 1.5, rx: 8 });
-  c.text(880, 246, 'Web Analytics Dashboard', { size: 14, color: '#0f172a', bold: true });
-  c.text(880, 270, 'Browser SQLite WASM parser (sql.js)', { size: 11, color: '#475569' });
-  c.text(880, 292, 'Zero-install .s3db & .dxn inspection', { size: 11, color: '#475569' });
+  c.rect(860, 90, 300, 112, { fill: '#f8fafc', stroke: '#475569', sw: 1.5, rx: 8 });
+  c.text(880, 120, 'PyQt5 Desktop App (.exe)', { size: 14, color: '#0f172a', bold: true });
+  c.text(880, 144, 'Native QPainter dual-axis charts', { size: 11, color: '#475569' });
+  c.text(880, 166, 'Built via build_exe.bat', { size: 11, color: '#2563eb', mono: true });
 
-  c.rect(860, 348, 300, 106, { fill: '#f8fafc', stroke: '#475569', sw: 1.5, rx: 8 });
-  c.text(880, 378, 'Historical Comparison Overlay', { size: 14, color: '#0f172a', bold: true });
-  c.text(880, 402, 'Compare ongoing vs older contest', { size: 11, color: '#475569' });
-  c.text(880, 424, 'Cross-logger (.s3db vs .dxn) supported', { size: 11, color: '#475569' });
+  c.rect(860, 236, 300, 112, { fill: '#f8fafc', stroke: '#475569', sw: 1.5, rx: 8 });
+  c.text(880, 266, 'Web Analytics Dashboard', { size: 14, color: '#0f172a', bold: true });
+  c.text(880, 290, 'SQLite WASM + ADIF/Cabrillo parser', { size: 11, color: '#475569' });
+  c.text(880, 312, 'Zero-install multi-logger view', { size: 11, color: '#475569' });
+
+  c.rect(860, 382, 300, 112, { fill: '#f8fafc', stroke: '#475569', sw: 1.5, rx: 8 });
+  c.text(880, 412, 'Cross-Logger Comparison', { size: 14, color: '#0f172a', bold: true });
+  c.text(880, 436, 'Compare ongoing vs older contest', { size: 11, color: '#475569' });
+  c.text(880, 458, 'N1MM+ vs DXLog vs Win-Test', { size: 11, color: '#475569' });
 
   c.render('fig4_architecture_dataflow');
 }

@@ -235,8 +235,8 @@ function simpleTable(headers, rows) {
 
 const doc = new Document({
   creator: 'Athena Contest Analytics',
-  title: 'Athena Contest Analytics (N1MM+ & DXLog.net) User Manual',
-  description: 'User manual for the PyQt5 & Web N1MM+ / DXLog.net contest analytics dashboard.',
+  title: 'Athena Contest Analytics (N1MM+, DXLog.net & Win-Test) User Manual',
+  description: 'User manual for the PyQt5 & Web N1MM+ / DXLog.net / Win-Test contest analytics dashboard.',
   sections: [
     {
       properties: {
@@ -251,7 +251,7 @@ const doc = new Document({
               alignment: AlignmentType.RIGHT,
               children: [
                 new TextRun({
-                  text: 'Athena Contest Analytics — N1MM+ & DXLog.net User Manual',
+                  text: 'Athena Contest Analytics — N1MM+, DXLog.net & Win-Test User Manual',
                   size: 17,
                   color: '64748B',
                 }),
@@ -303,7 +303,7 @@ const doc = new Document({
           spacing: { after: 360 },
           children: [
             new TextRun({
-              text: 'Real-Time Graphical Rate, Multi-Band & Historical Comparison Suite for N1MM Logger+ (.s3db) and DXLog.net (.dxn)',
+              text: 'Real-Time Graphical Rate, Multi-Band & Cross-Program Comparison Suite for N1MM Logger+ (.s3db), DXLog.net (.dxn), and Win-Test (.adi/.log/.csv)',
               size: 26,
               color: '475569',
             }),
@@ -312,11 +312,11 @@ const doc = new Document({
         simpleTable(
           ['Specification', 'Details'],
           [
-            ['Supported Loggers', 'N1MM Logger+ (.s3db SQLite) & DXLog.net (.dxn SQLite), switchable at runtime'],
+            ['Supported Loggers', 'N1MM Logger+ (.s3db SQLite), DXLog.net (.dxn SQLite), & Win-Test exports (.adi/.adif/.log/.cbr/.csv/.txt), switchable at runtime'],
             ['Desktop Runtime', 'Python 3.10+ with PyQt5 (standalone Windows .exe build via build_exe.bat)'],
-            ['Web Companion', 'Browser-native SQLite WASM parser (sql.js) with zero installation required'],
+            ['Web Companion', 'Browser-native SQLite WASM (sql.js) & ADIF/Cabrillo/CSV parser with zero install'],
             ['Real-Time Updates', 'Configurable 2-minute / 5-minute DB polling + UDP Port 12060 XML stream'],
-            ['Visualizations', 'Athena dual-axis charts, older contest comparison, operator analytics & goal pace'],
+            ['Visualizations', 'Athena dual-axis charts, cross-logger historical comparison, operator analytics & goal pace'],
             ['Themes', 'High-contrast Dark & Light modes with customizable chart/accent colors'],
           ]
         ),
@@ -330,10 +330,10 @@ const doc = new Document({
         // SECTION 1
         h1('1. Introduction & Key Features'),
         body(
-          'Athena Contest Analytics brings the classic multi-band, dual-axis contest visualization workflow of Athena to modern amateur radio contesting with N1MM Logger+ and DXLog.net. Designed for high legibility during 24-hour and 48-hour operating sessions, the interface presents hourly rates alongside accumulated totals across all HF contest bands (160m through 10m).'
+          'Athena Contest Analytics brings the classic multi-band, dual-axis contest visualization workflow of Athena to modern amateur radio contesting across N1MM Logger+, DXLog.net, and Win-Test. Designed for high legibility during 24-hour and 48-hour operating sessions, the interface presents hourly rates alongside accumulated totals across all HF contest bands (160m through 10m).'
         ),
-        bullet('Switchable Logger Support: ', 'Read directly from N1MM+ (.s3db) or DXLog.net (.dxn) SQLite databases and switch between them at any time.'),
-        bullet('Historical Contest Comparison: ', 'Overlay an older contest (from the same database or a previous year’s file) aligned by elapsed contest hour to see immediately whether you are ahead or behind pace.'),
+        bullet('Switchable Multi-Logger Support: ', 'Read directly from N1MM+ (.s3db) or DXLog.net (.dxn) SQLite databases, or load Win-Test exported logs (.adi, .log/.cbr, .csv/.txt) and switch sources at any time.'),
+        bullet('Cross-Program Historical Comparison: ', 'Overlay an older contest (including prior-year Win-Test archives alongside an active N1MM+ or DXLog log) aligned by elapsed contest hour to see immediately whether you are ahead or behind pace.'),
         bullet('Automatic Refresh & Real-Time Streaming: ', 'Polls the active database safely every 2 or 5 minutes with a countdown bar, and optionally listens on UDP Port 12060 for instant <contactinfo> QSO broadcasts.'),
         bullet('High-Contrast Dark & Light Themes: ', 'Toggle between Dark and Light modes or pick custom colors for hourly bars, accumulated lines, comparison curves, and goal pace lines.'),
         bullet('Sidebar Analytics Views: ', 'Jump quickly between Band Grid, Contest Comparison, Operator Analytics, Rate & Goal Pace, and Live QSO Stream.'),
@@ -351,7 +351,7 @@ const doc = new Document({
         ]),
         new Paragraph({ spacing: { after: 140 } }),
         body(
-          'When launched without arguments, the program automatically creates sample N1MM+ (.s3db) and DXLog (.dxn) databases in your user home folder (~/.athena_n1mm/) so you can explore every chart immediately before opening your own contest log.'
+          'When launched without arguments, the program automatically creates sample N1MM+ (.s3db), DXLog (.dxn), and Win-Test (.adi) logs in your user home folder (~/.athena_n1mm/) so you can explore every chart and cross-logger comparison immediately before opening your own contest log.'
         ),
 
         h2('2.2 Building a Standalone Windows Executable (.exe)'),
@@ -364,8 +364,8 @@ const doc = new Document({
         bullet('Step 4: ', 'Find your finished program at dist\\AthenaContestAnalytics.exe.'),
         new Paragraph({ spacing: { after: 100 } }),
         callout(
-          'Tip: Passing a Database on Launch',
-          'You can pass any .s3db or .dxn file path directly to the executable or drag-and-drop a database onto AthenaContestAnalytics.exe to open it immediately.'
+          'Tip: Passing a Contest File on Launch',
+          'You can pass any .s3db, .dxn, .adi, .log, or .csv file path directly to the executable or drag-and-drop a log onto AthenaContestAnalytics.exe to open it immediately.'
         ),
 
         // SECTION 3
@@ -383,31 +383,44 @@ const doc = new Document({
           ['UI Region', 'Primary Controls & Purpose'],
           [
             ['Left Sidebar', 'Switch between Band Grid, Contest Comparison, Operator Analytics, Rate & Goal Pace, and Live QSO Stream. Includes UDP Stream, Light/Dark toggle, and Theme Color customizer.'],
-            ['Top Toolbar', 'Switch between N1MM+ (.s3db) and DXLog (.dxn), open databases, select active & comparison contests, choose 2 min / 5 min poll interval, metric (QSOs/Points/Mults/Score), layout, Scaling, Goal, Stats, and band buttons.'],
+            ['Top Toolbar', 'Switch between N1MM+ (.s3db), DXLog (.dxn), and Win-Test (.adi/.log/.csv), open contest files, select active & comparison contests, choose 2 min / 5 min poll interval, metric (QSOs/Points/Mults/Score), layout, Scaling, Goal, Stats, and band buttons.'],
             ['Central Viewport', 'Displays dual-axis band cards (28, 21, 14, 7, 3.5, 1.8 MHz and All Bands Total) or the selected deep-dive analytics view. Hover over any bar to inspect exact UTC hourly and accumulated counts.'],
             ['Bottom Update Bar', 'Displays the countdown progress bar to the next 2-minute or 5-minute database reload, an immediate "Update now!" button, total QSO count, and UDP listener status.'],
           ]
         ),
 
         // SECTION 4
-        h1('4. Switching Between N1MM+ (.s3db) and DXLog.net (.dxn)'),
+        h1('4. Switching & Comparing Across N1MM+, DXLog.net, and Win-Test'),
         body(
-          'The application supports both N1MM Logger+ and DXLog.net SQLite databases seamlessly. Use the N1MM+ (.s3db) / DXLog (.dxn) toggle in the top toolbar to switch your active database format at any time.'
+          'The application supports N1MM Logger+ (.s3db), DXLog.net (.dxn), and Win-Test exported logs seamlessly. Use the Program Source selector in the top toolbar to switch your active primary logger format at any time, or load any older contest file in the comparison selector for cross-logger overlay.'
         ),
         ...imgBlock(
           'fig4_architecture_dataflow.png',
           590,
-          256,
-          'Figure 2: Switchable data pipeline connecting N1MM+ (.s3db), DXLog.net (.dxn), and UDP Port 12060 real-time broadcasts to the Athena normalization engine.'
+          275,
+          'Figure 2: Switchable data pipeline connecting N1MM+ (.s3db), DXLog.net (.dxn), Win-Test exports (.adi/.log/.csv), and UDP Port 12060 to the Athena normalization engine.'
         ),
-        h2('4.1 How Lock-Safe Database Reading Works'),
+        h2('4.1 How Lock-Safe SQLite Reading Works (N1MM+ & DXLog)'),
         body(
-          'Because N1MM+ and DXLog actively write to their SQLite database while you operate a contest, opening the file carelessly could cause database lock errors. Athena Contest Analytics opens files in read-only URI mode (?mode=ro) and automatically falls back to copying a temporary read-only snapshot if the logging software holds an exclusive write lock.'
+          'Because N1MM+ and DXLog actively write to their SQLite database while you operate a contest, opening the file carelessly could cause database lock errors. Athena Contest Analytics opens SQLite files in read-only URI mode (?mode=ro) and automatically falls back to copying a temporary read-only snapshot if the logging software holds an exclusive write lock.'
         ),
-        h2('4.2 Schema Auto-Detection'),
+        h2('4.2 N1MM+ & DXLog Schema Auto-Detection'),
         bullet('N1MM+ (.s3db): ', 'Reads ContestInstance and DXLOG tables, allowing you to choose from multiple contests stored inside a single .s3db file.'),
         bullet('DXLog.net (.dxn): ', 'Detects QSO / QSOs and Contest / Info / Properties tables automatically, normalizes band values (e.g., 80/40/20/15/10 or MHz), and counts Mult1 / Mult2 / Mult3 multipliers whether stored as flags or exchange strings.'),
-        bullet('Auto-Switch on Open: ', 'If you click Open and select a .dxn file while N1MM+ mode is active (or vice versa), the application detects the internal SQLite tables and switches modes automatically.'),
+        bullet('Auto-Switch on Open: ', 'If you click Open and select a .dxn, .s3db, or Win-Test file regardless of which mode is selected, the application detects the format automatically.'),
+        h2('4.3 Win-Test Support & Exporting Logs for Comparison (.adi / .log / .csv)'),
+        body(
+          'Win-Test stores live contest sessions in proprietary binary .wt4 (v4+) and .wtb (v3) files whose internal binary layout is undocumented. To load or compare a Win-Test contest in Athena Contest Analytics, export the log using Win-Test’s built-in log exporter:'
+        ),
+        bullet('Step 1 (In Win-Test): ', 'Open your contest log and choose File -> Create log files... (or type the text command MAKELOG / WRITELOG).'),
+        bullet('Step 2 (Recommended Format): ', 'Select ADIF (.adi) for the richest metadata—Athena reads <CONTEST_ID>, <QSO_DATE>, <TIME_ON>, <BAND>/<FREQ>, <MODE>, <OPERATOR>, and <APP_WINTEST_POINTS>/<POINTS>. Cabrillo (.log / .cbr) and CSV/TXT (.csv / .txt) exports are also supported.'),
+        bullet('Step 3 (Multiplier Handling): ', 'If the exported ADIF or CSV omits explicit multiplier flags, Athena automatically tracks unique (band, prefix/country) multiplier pairs so Scores and Multipliers remain accurate during comparison.'),
+        bullet('Step 4 (Compare Across Programs): ', 'Click "Older DB" (in the web dashboard) or "Load Older" (in the PyQt5 desktop app) and select your exported .adi, .log, or .csv file. You can immediately overlay a historical Win-Test contest against a live N1MM+ or DXLog contest.'),
+        new Paragraph({ spacing: { after: 100 } }),
+        callout(
+          'Note on .wt4 / .wtb Binary Files',
+          'If you accidentally select a native .wt4 or .wtb file, Athena displays a clear reminder explaining how to export it via MAKELOG to ADIF (.adi), Cabrillo (.log), or CSV (.csv).'
+        ),
 
         // SECTION 5
         h1('5. Dual-Axis Charts & Historical Contest Comparison'),
@@ -418,10 +431,10 @@ const doc = new Document({
           'fig2_light_mode_comparison.png',
           590,
           354,
-          'Figure 3: Contest Comparison view in Athena Classic Light Mode showing KPI variance cards, elapsed-hour overlay curve, and band-by-band comparison table.'
+          'Figure 3: Cross-program Contest Comparison view in Athena Classic Light Mode comparing an ongoing N1MM+ contest against a prior-year Win-Test baseline.'
         ),
         body(
-          'Because contests occur on different calendar dates from year to year (for example, 2026-11-28 vs 2025-11-29), the comparison engine aligns the older contest by elapsed contest hour (+0h, +1h, +2h, ...) so propagation openings and sleep breaks line up accurately. You can even compare a current DXLog (.dxn) contest against a prior year’s N1MM+ (.s3db) log.'
+          'Because contests occur on different calendar dates from year to year (for example, 2026-11-28 vs 2025-11-29), the comparison engine aligns the older contest by elapsed contest hour (+0h, +1h, +2h, ...) so propagation openings and sleep breaks line up accurately. Cross-program comparison works in any combination: N1MM+ vs Win-Test, DXLog vs Win-Test, N1MM+ vs DXLog, or same-logger year-over-year.'
         ),
 
         // SECTION 6
@@ -473,6 +486,7 @@ const doc = new Document({
           ['Question / Symptom', 'Resolution'],
           [
             ['Database appears locked while N1MM+ or DXLog is running', 'Athena automatically creates a temporary read-only snapshot if SQLite reports a lock. Ensure the file is on a readable local or mapped drive.'],
+            ['Win-Test .wt4 or .wtb file cannot be opened directly', 'Native .wt4/.wtb files use a closed binary format. In Win-Test, choose File -> Create log files (MAKELOG) to export ADIF (.adi), Cabrillo (.log), or CSV (.csv), then open or compare that exported file.'],
             ['No QSOs appear in Live UDP Stream', 'Verify your logger is broadcasting Contact XML on UDP port 12060 and allow Python / AthenaContestAnalytics.exe through Windows Defender Firewall for Private networks.'],
             ['Missing bands in Band Grid', 'Click "All Bands" in the toolbar or toggle individual band buttons (1,8 / 3,5 / 7 / 14 / 21 / 28) and "Total" so they are active.'],
             ['Windows SmartScreen warning on new .exe', 'Locally compiled PyInstaller binaries are unsigned. Click "More info" -> "Run anyway", or run directly via "python main.py".'],
