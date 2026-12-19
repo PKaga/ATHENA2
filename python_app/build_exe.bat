@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 echo ============================================================
-echo  Athena Contest Analytics (N1MM+ ^& DXLog) - EXE Builder
+echo  Athena Contest Analytics (N1MM+, DXLog ^& Win-Test) - EXE Builder
 echo ============================================================
 echo.
 
@@ -57,12 +57,17 @@ if errorlevel 1 (
 
 echo.
 echo Building standalone Windows executable...
+set "ICON_ARGS="
+if exist "app_icon.ico" set "ICON_ARGS=--icon app_icon.ico --add-data app_icon.ico;."
+if exist "app_icon.png" set "ICON_ARGS=!ICON_ARGS! --add-data app_icon.png;."
+
 "%VENV_PY%" -m PyInstaller ^
     --noconfirm ^
     --clean ^
     --onefile ^
     --windowed ^
     --name "AthenaContestAnalytics" ^
+    !ICON_ARGS! ^
     --paths "." ^
     --hidden-import "PyQt5.sip" ^
     --hidden-import "sqlite3" ^

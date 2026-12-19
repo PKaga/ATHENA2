@@ -300,13 +300,21 @@ export default function App() {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="px-4 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap">
-              Athena Contest
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              N1MM+, DXLog &amp; Win-Test
+        <div className="px-4 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/app_icon.png"
+              alt="Athena Contest Analytics icon"
+              referrerPolicy="no-referrer"
+              className="w-9 h-9 rounded-lg shrink-0 shadow-sm"
+            />
+            <div className="min-w-0">
+              <div className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap truncate">
+                Athena Contest
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                N1MM+, DXLog &amp; Win-Test
+              </div>
             </div>
           </div>
           <button

@@ -31,6 +31,16 @@ export async function downloadPyQt5Bundle(): Promise<void> {
     for (const f of PYTHON_FILES) {
       folder.file(f.name, f.content);
     }
+    for (const assetName of ['app_icon.png', 'app_icon.ico']) {
+      try {
+        const res = await fetch(`/${assetName}`);
+        if (res.ok) {
+          folder.file(assetName, await res.arrayBuffer());
+        }
+      } catch {
+        // ignore if offline
+      }
+    }
   }
   const blob = await zip.generateAsync({ type: 'blob' });
   const url = URL.createObjectURL(blob);

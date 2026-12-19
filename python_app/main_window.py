@@ -1,9 +1,10 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
 import os
+import sys
 from typing import Dict, List, Optional
 from PyQt5.QtCore import Qt, QTimer
-from PyQt5.QtGui import QFont
+from PyQt5.QtGui import QFont, QIcon, QPixmap
 from PyQt5.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -54,6 +55,9 @@ class AthenaMainWindow(QMainWindow):
         super().__init__(parent)
         self.setWindowTitle("Athena Contest Analytics (N1MM+, DXLog & Win-Test)")
         self.resize(1440, 880)
+        icon_path = self._find_icon_path("app_icon.png") or self._find_icon_path("app_icon.ico")
+        if icon_path:
+            self.setWindowIcon(QIcon(icon_path))
 
         self.theme: ThemeConfig = load_theme_config()
         self.scaling: ScalingConfig = ScalingConfig()
@@ -96,6 +100,14 @@ class AthenaMainWindow(QMainWindow):
         if self.primary_db_path and os.path.exists(self.primary_db_path):
             self._load_primary_db(self.primary_db_path)
 
+    def _find_icon_path(self, filename: str) -> Optional[str]:
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        candidate = os.path.join(base, filename)
+        if os.path.exists(candidate):
+            return candidate
+        local = os.path.join(os.path.dirname(os.path.abspath(__file__)), filename)
+        return local if os.path.exists(local) else None
+
     def _build_ui(self) -> None:
         central = QWidget(self)
         self.setCentralWidget(central)
@@ -111,13 +123,31 @@ class AthenaMainWindow(QMainWindow):
         sb_layout.setContentsMargins(12, 14, 12, 14)
         sb_layout.setSpacing(6)
 
-        brand = QLabel("Athena N1MM+")
-        brand.setFont(QFont("Segoe UI", 14, QFont.Bold))
-        sb_layout.addWidget(brand)
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(0, 0, 0, 10)
+        brand_row.setSpacing(10)
 
-        sub_brand = QLabel("Contest Analytics Suite")
-        sub_brand.setStyleSheet("font-size: 11px; opacity: 0.72; margin-bottom: 10px;")
-        sb_layout.addWidget(sub_brand)
+        png_path = self._find_icon_path("app_icon.png")
+        if png_path:
+            icon_lbl = QLabel()
+            pix = QPixmap(png_path).scaled(36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            icon_lbl.setPixmap(pix)
+            icon_lbl.setFixedSize(36, 36)
+            brand_row.addWidget(icon_lbl)
+
+        brand_text_col = QVBoxLayout()
+        brand_text_col.setContentsMargins(0, 0, 0, 0)
+        brand_text_col.setSpacing(1)
+        brand = QLabel("Athena Contest")
+        brand.setFont(QFont("Segoe UI", 13, QFont.Bold))
+        brand_text_col.addWidget(brand)
+
+        sub_brand = QLabel("N1MM+, DXLog & Win-Test")
+        sub_brand.setStyleSheet("font-size: 11px; opacity: 0.72;")
+        brand_text_col.addWidget(sub_brand)
+        brand_row.addLayout(brand_text_col)
+        brand_row.addStretch(1)
+        sb_layout.addLayout(brand_row)
 
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)

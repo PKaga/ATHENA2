@@ -3,10 +3,16 @@ import os
 import random
 import sqlite3
 import sys
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication
 
 from db_reader import detect_db_format
 from main_window import AthenaMainWindow
+
+
+def resource_path(rel_path: str) -> str:
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, rel_path)
 
 
 def ensure_sample_n1mm_db(db_path: str) -> str:
@@ -249,6 +255,11 @@ def ensure_sample_wintest_adif(adif_path: str) -> str:
 
 def main() -> int:
     app = QApplication(sys.argv)
+    for icon_name in ("app_icon.png", "app_icon.ico"):
+        icon_file = resource_path(icon_name)
+        if os.path.exists(icon_file):
+            app.setWindowIcon(QIcon(icon_file))
+            break
     base_dir = os.path.join(os.path.expanduser("~"), ".athena_n1mm")
     n1mm_db = ensure_sample_n1mm_db(os.path.join(base_dir, "cqww_sample.s3db"))
     dxlog_db = ensure_sample_dxlog_db(os.path.join(base_dir, "cqww_sample.dxn"))
