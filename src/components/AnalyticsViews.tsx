@@ -448,7 +448,7 @@ export const PyQt5SourceView: React.FC = () => {
             Python + PyQt5 Desktop Application Source
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Complete runnable PyQt5 suite saved in /python_app · Reads .s3db SQLite & N1MM+ UDP port 12060
+            Complete runnable PyQt5 suite saved in /python_app · Reads N1MM+ (.s3db), DXLog (.dxn), Win-Test (.adi/.log/.csv) &amp; UDP port 12060
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

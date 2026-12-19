@@ -12,9 +12,9 @@ import pyBuildBat from '../../python_app/build_exe.bat?raw';
 import pyReadme from '../../python_app/README.md?raw';
 
 export const PYTHON_FILES: Array<{ name: string; content: string; summary: string }> = [
-  { name: 'main.py', content: pyMain, summary: 'Application entry point & sample .s3db / .dxn generators' },
-  { name: 'main_window.py', content: pyMainWindow, summary: 'PyQt5 main window, N1MM+/DXLog switcher, sidebar & views' },
-  { name: 'db_reader.py', content: pyDbReader, summary: 'N1MM+ (.s3db) & DXLog (.dxn) SQLite reader with auto-detect' },
+  { name: 'main.py', content: pyMain, summary: 'Application entry point & sample .s3db / .dxn / Win-Test generators' },
+  { name: 'main_window.py', content: pyMainWindow, summary: 'PyQt5 main window, N1MM+/DXLog/Win-Test switcher, sidebar & views' },
+  { name: 'db_reader.py', content: pyDbReader, summary: 'N1MM+ (.s3db), DXLog (.dxn) & Win-Test (.adi/.log/.csv) reader' },
   { name: 'charts.py', content: pyCharts, summary: 'QPainter dual-axis Athena chart canvas & comparison overlay' },
   { name: 'dialogs.py', content: pyDialogs, summary: 'Define Window Scaling, Goal Pace & Theme Color dialogs' },
   { name: 'theme.py', content: pyTheme, summary: 'Dark/Light mode presets, QSettings & high-contrast QSS' },

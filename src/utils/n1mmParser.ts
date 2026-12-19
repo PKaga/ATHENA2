@@ -25,12 +25,12 @@ export function normalizeBand(raw: unknown): BandId {
   const s = String(raw ?? '').trim().replace(',', '.').toUpperCase();
   const num = Number.parseFloat(s);
   if (!Number.isNaN(num)) {
-    if (num === 1.8 || num === 160 || (num >= 1800 && num <= 2000)) return '1.8';
-    if (num === 3.5 || num === 80 || (num >= 3500 && num <= 4000)) return '3.5';
-    if (num === 7 || num === 40 || (num >= 7000 && num <= 7300)) return '7';
-    if (num === 14 || num === 20 || (num >= 14000 && num <= 14350)) return '14';
-    if (num === 21 || num === 15 || (num >= 21000 && num <= 21450)) return '21';
-    if (num === 28 || num === 10 || (num >= 28000 && num <= 29700)) return '28';
+    if ((num >= 1.8 && num <= 2.0) || num === 160 || (num >= 1800 && num <= 2000)) return '1.8';
+    if ((num >= 3.5 && num <= 4.0) || num === 80 || (num >= 3500 && num <= 4000)) return '3.5';
+    if ((num >= 7.0 && num <= 7.3) || num === 40 || (num >= 7000 && num <= 7300)) return '7';
+    if ((num >= 14.0 && num <= 14.35) || num === 20 || (num >= 14000 && num <= 14350)) return '14';
+    if ((num >= 21.0 && num <= 21.45) || num === 15 || (num >= 21000 && num <= 21450)) return '21';
+    if ((num >= 28.0 && num <= 29.7) || num === 10 || (num >= 28000 && num <= 29700)) return '28';
   }
   if (s === '160M') return '1.8';
   if (s === '80M') return '3.5';
@@ -456,6 +456,260 @@ export async function parseN1mmSqliteBuffer(
 ): Promise<ContestDataset[]> {
   const { datasets } = await parseContestSqliteBuffer(buffer, fileName);
   return datasets;
+}
+
+function guessPrefix(call: string): string {
+  const core = call.split('/')[0];
+  const m = /^([A-Z]{1,2}\d?|[0-9][A-Z])/.exec(core);
+  return m ? m[1] : core.slice(0, 2);
+}
+
+function parseCompactDateTime(dateStr: string, timeStr: string): number | null {
+  const d = dateStr.trim();
+  const t = timeStr.trim().replace(':', '');
+  if (/^\d{8}$/.test(d)) {
+    const padded = (t + '0000').slice(0, 6);
+    const iso = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${padded.slice(0, 2)}:${padded.slice(2, 4)}:${padded.slice(4, 6)}Z`;
+    const parsed = Date.parse(iso);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  const padded = t.length === 4 ? `${t.slice(0, 2)}:${t.slice(2, 4)}:00` : t.length === 6 ? `${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}` : timeStr.trim();
+  return parseTimestamp(`${d} ${padded}`);
+}
+
+export function parseWinTestText(text: string, fileName: string): ContestDataset[] {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.wt4') || lower.endsWith('.wtb')) {
+    throw new Error(
+      'Win-Test .wt4/.wtb files are proprietary binary logs. Export via File -> Create log files (MAKELOG) to ADIF (.adi), Cabrillo (.log/.cbr), or CSV (.csv) to load.'
+    );
+  }
+
+  const baseName = fileName.replace(/\.(adi|adif|log|cbr|csv|txt)$/i, '');
+  let contestName = baseName;
+  const qsos: QsoRecord[] = [];
+  const seenMults = new Set<string>();
+  const upperText = text.toUpperCase();
+
+  if (upperText.includes('<EOH>') || upperText.includes('<EOR>') || upperText.includes('<QSO_DATE')) {
+    // ADIF format
+    const eohMatch = /<EOH>/i.exec(text);
+    const header = eohMatch ? text.slice(0, eohMatch.index) : '';
+    const body = eohMatch ? text.slice(eohMatch.index + 5) : text;
+
+    const cidMatch = /<CONTEST_ID(?::\d+)?>([^<]+)/i.exec(header);
+    if (cidMatch && cidMatch[1].trim()) {
+      contestName = cidMatch[1].trim();
+    }
+
+    const records = body.split(/<EOR>/i);
+    const tagRe = /<([A-Za-z0-9_]+)(?::(\d+)(?::[A-Za-z])?)?>/g;
+    let idx = 0;
+
+    for (const rec of records) {
+      if (!rec.trim()) continue;
+      const fields: Record<string, string> = {};
+      let m: RegExpExecArray | null;
+      tagRe.lastIndex = 0;
+      while ((m = tagRe.exec(rec)) !== null) {
+        const key = m[1].toUpperCase();
+        const lenStr = m[2];
+        const valStart = tagRe.lastIndex;
+        let val = '';
+        if (lenStr) {
+          const len = Number.parseInt(lenStr, 10);
+          val = rec.slice(valStart, valStart + len).trim();
+          tagRe.lastIndex = valStart + len;
+        } else {
+          const nextLt = rec.indexOf('<', valStart);
+          val = (nextLt === -1 ? rec.slice(valStart) : rec.slice(valStart, nextLt)).trim();
+        }
+        fields[key] = val;
+      }
+
+      if (fields['CONTEST_ID'] && contestName === baseName) {
+        contestName = fields['CONTEST_ID'];
+      }
+      const call = (fields['CALL'] || '').toUpperCase();
+      const qdate = fields['QSO_DATE'] || '';
+      const qtime = fields['TIME_ON'] || '0000';
+      const tsMs = parseCompactDateTime(qdate, qtime);
+      if (!call || tsMs === null) continue;
+
+      const band = normalizeBand(fields['BAND'] || fields['FREQ'] || '14');
+      const freqMhz = Number.parseFloat(fields['FREQ'] || '0') || 0;
+      const ptsRaw = fields['APP_WINTEST_POINTS'] || fields['POINTS'] || fields['QSO_PTS'];
+      const points = ptsRaw ? Number.parseInt(ptsRaw, 10) || 2 : 2;
+      const pfx = (fields['COUNTRY'] || fields['DXCC'] || guessPrefix(call)).toUpperCase();
+      const multRaw = fields['APP_WINTEST_MULT'] ?? fields['MULT1'];
+      let mults = 0;
+      if (multRaw !== undefined) {
+        mults = isTruthyMult(multRaw);
+      } else {
+        const mk = `${band}:${pfx}`;
+        if (!seenMults.has(mk)) {
+          seenMults.add(mk);
+          mults = 1;
+        }
+      }
+
+      qsos.push({
+        id: `${fileName}-wt-${idx++}`,
+        ts: formatUtcTimestamp(tsMs),
+        timestampMs: tsMs,
+        band,
+        call,
+        mode: (fields['MODE'] || 'CW').toUpperCase(),
+        freq: freqMhz * 1000,
+        points,
+        mults,
+        operator: (fields['OPERATOR'] || 'OP1').toUpperCase(),
+        country: pfx,
+        isRun: true,
+      });
+    }
+  } else if (upperText.includes('QSO:') && (upperText.includes('START-OF-LOG:') || upperText.includes('CONTEST:'))) {
+    // Cabrillo format
+    let idx = 0;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (line.toUpperCase().startsWith('CONTEST:')) {
+        const cname = line.slice(8).trim();
+        if (cname) contestName = cname;
+        continue;
+      }
+      if (!line.toUpperCase().startsWith('QSO:')) continue;
+      const parts = line.split(/\s+/);
+      if (parts.length < 9) continue;
+      const [, freqRaw, mode, dateS, timeS, myCall, , , theirCall] = parts;
+      const tsMs = parseCompactDateTime(dateS, timeS);
+      if (tsMs === null || !theirCall) continue;
+      const band = normalizeBand(freqRaw);
+      const pfx = guessPrefix(theirCall.toUpperCase());
+      const mk = `${band}:${pfx}`;
+      let mults = 0;
+      if (!seenMults.has(mk)) {
+        seenMults.add(mk);
+        mults = 1;
+      }
+      qsos.push({
+        id: `${fileName}-wt-${idx++}`,
+        ts: formatUtcTimestamp(tsMs),
+        timestampMs: tsMs,
+        band,
+        call: theirCall.toUpperCase(),
+        mode: mode.toUpperCase(),
+        freq: Number.parseFloat(freqRaw) || 0,
+        points: 2,
+        mults,
+        operator: myCall.toUpperCase(),
+        country: pfx,
+        isRun: true,
+      });
+    }
+  } else {
+    // CSV / TXT delimited export
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length > 0) {
+      const sample = lines.slice(0, 5).join('\n');
+      const delim =
+        (sample.match(/;/g)?.length ?? 0) > (sample.match(/,/g)?.length ?? 0)
+          ? ';'
+          : (sample.match(/\t/g)?.length ?? 0) > (sample.match(/,/g)?.length ?? 0)
+          ? '\t'
+          : ',';
+      const rows = lines.map((l) => l.split(delim).map((c) => c.trim().replace(/^"|"$/g, '')));
+      const header = rows[0].map((c) => c.toLowerCase());
+      const hasHeader = header.some((h) => ['call', 'callsign', 'date', 'time', 'band', 'freq'].includes(h));
+      const dataRows = hasHeader ? rows.slice(1) : rows;
+      const findCol = (...names: string[]) => header.findIndex((h) => names.includes(h));
+
+      let idx = 0;
+      for (const r of dataRows) {
+        const iDate = hasHeader ? Math.max(0, findCol('date', 'qso_date', 'qsodate')) : 0;
+        const iTime = hasHeader ? Math.max(1, findCol('time', 'utc', 'time_on')) : 1;
+        const iBand = hasHeader ? Math.max(2, findCol('band', 'freq', 'frequency')) : 2;
+        const iMode = hasHeader ? Math.max(3, findCol('mode')) : 3;
+        const iCall = hasHeader ? Math.max(4, findCol('call', 'callsign')) : 4;
+        const iPts = hasHeader ? findCol('points', 'pts') : r.length > 7 ? 7 : -1;
+        const iMult = hasHeader ? findCol('mult', 'mult1', 'ismult') : r.length > 8 ? 8 : -1;
+        const iOp = hasHeader ? findCol('operator', 'op') : r.length > 9 ? 9 : -1;
+
+        const tsMs = parseCompactDateTime(r[iDate] || '', r[iTime] || '0000');
+        const call = (r[iCall] || '').toUpperCase();
+        if (tsMs === null || !call) continue;
+
+        const band = normalizeBand(r[iBand] || '14');
+        const pfx = guessPrefix(call);
+        let mults = 0;
+        if (iMult >= 0 && r[iMult] !== undefined) {
+          mults = isTruthyMult(r[iMult]);
+        } else {
+          const mk = `${band}:${pfx}`;
+          if (!seenMults.has(mk)) {
+            seenMults.add(mk);
+            mults = 1;
+          }
+        }
+        const points = iPts >= 0 && r[iPts] ? Number.parseInt(r[iPts], 10) || 2 : 2;
+        qsos.push({
+          id: `${fileName}-wt-${idx++}`,
+          ts: formatUtcTimestamp(tsMs),
+          timestampMs: tsMs,
+          band,
+          call,
+          mode: (r[iMode] || 'CW').toUpperCase(),
+          freq: 0,
+          points,
+          mults,
+          operator: (iOp >= 0 && r[iOp] ? r[iOp] : 'OP1').toUpperCase(),
+          country: pfx,
+          isRun: true,
+        });
+      }
+    }
+  }
+
+  const startDate = qsos.length > 0 ? qsos[0].ts.slice(0, 10) : 'Win-Test';
+  const meta: ContestMeta = {
+    id: `${fileName}::wintest::1`,
+    contestNr: 1,
+    contestName,
+    startDate,
+    sourceName: fileName,
+    sourceFormat: 'wintest',
+    label: `${startDate} ${contestName} (Win-Test)`,
+  };
+  return [buildContestDataset(qsos, meta)];
+}
+
+export async function parseContestFileBuffer(
+  buffer: ArrayBuffer,
+  fileName: string,
+  preferredFormat?: LoggerFormat
+): Promise<{ format: LoggerFormat; datasets: ContestDataset[] }> {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.wt4') || lower.endsWith('.wtb')) {
+    throw new Error(
+      'Win-Test .wt4/.wtb files are proprietary binary logs. Export via File -> Create log files (MAKELOG) to ADIF (.adi), Cabrillo (.log/.cbr), or CSV (.csv) to load.'
+    );
+  }
+  if (
+    lower.endsWith('.adi') ||
+    lower.endsWith('.adif') ||
+    lower.endsWith('.log') ||
+    lower.endsWith('.cbr') ||
+    lower.endsWith('.csv') ||
+    lower.endsWith('.txt')
+  ) {
+    const text = new TextDecoder('utf-8').decode(buffer);
+    return {
+      format: 'wintest',
+      datasets: parseWinTestText(text, fileName),
+    };
+  }
+  return parseContestSqliteBuffer(buffer, fileName, preferredFormat);
 }
 
 export function parseN1mmUdpXml(xmlText: string): QsoRecord | null {

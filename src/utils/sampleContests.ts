@@ -88,7 +88,7 @@ function generateContest(
     });
   }
 
-  const tag = sourceFormat === 'dxlog' ? 'DXLog' : 'N1MM+';
+  const tag = sourceFormat === 'dxlog' ? 'DXLog' : sourceFormat === 'wintest' ? 'Win-Test' : 'N1MM+';
   const meta: ContestMeta = {
     id,
     contestNr,
@@ -172,6 +172,42 @@ export function createInitialSampleDatasets(): ContestDataset[] {
     'SSB'
   );
 
+  // Win-Test (.adi / .log / .csv) sample contest logs
+  const cqww2026WinTest = generateContest(
+    'cqww2026.adi::1',
+    1,
+    'CQWWCW',
+    '2026-11-28T00:00:00Z',
+    42,
+    99142026,
+    0.89,
+    'cqww2026.adi',
+    'wintest'
+  );
+  const cqww2025WinTest = generateContest(
+    'cqww2025.adi::1',
+    1,
+    'CQWWCW',
+    '2025-11-29T00:00:00Z',
+    48,
+    99142025,
+    0.83,
+    'cqww2025.adi',
+    'wintest'
+  );
+  const rtty2025WinTest = generateContest(
+    'cqwwrtty2025.log::1',
+    1,
+    'CQWWRTTY',
+    '2025-09-27T00:00:00Z',
+    40,
+    99140927,
+    0.76,
+    'cqwwrtty2025.log',
+    'wintest',
+    'RTTY'
+  );
+
   return [
     cqww2026N1mm,
     cqww2025N1mm,
@@ -179,6 +215,9 @@ export function createInitialSampleDatasets(): ContestDataset[] {
     cqww2026Dxlog,
     cqww2025Dxlog,
     ssb2026Dxlog,
+    cqww2026WinTest,
+    cqww2025WinTest,
+    rtty2025WinTest,
   ];
 }
 

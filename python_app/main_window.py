@@ -48,10 +48,11 @@ class AthenaMainWindow(QMainWindow):
         self,
         initial_n1mm_db: Optional[str] = None,
         initial_dxlog_db: Optional[str] = None,
+        initial_wintest_log: Optional[str] = None,
         parent=None,
     ):
         super().__init__(parent)
-        self.setWindowTitle("Athena Contest Analytics (N1MM+ & DXLog)")
+        self.setWindowTitle("Athena Contest Analytics (N1MM+, DXLog & Win-Test)")
         self.resize(1440, 880)
 
         self.theme: ThemeConfig = load_theme_config()
@@ -62,6 +63,7 @@ class AthenaMainWindow(QMainWindow):
         self.db_paths: Dict[LoggerFormat, Optional[str]] = {
             "n1mm": initial_n1mm_db,
             "dxlog": initial_dxlog_db,
+            "wintest": initial_wintest_log,
         }
         self.primary_db_path: Optional[str] = initial_n1mm_db
         self.comp_db_path: Optional[str] = initial_n1mm_db
@@ -170,6 +172,7 @@ class AthenaMainWindow(QMainWindow):
         self.logger_combo = QComboBox()
         self.logger_combo.addItem("N1MM+ (.s3db)", "n1mm")
         self.logger_combo.addItem("DXLog (.dxn)", "dxlog")
+        self.logger_combo.addItem("Win-Test (.adi/.log/.csv)", "wintest")
         self.logger_combo.currentIndexChanged.connect(self._on_logger_source_changed)
         tb.addWidget(self.logger_combo)
 
@@ -412,10 +415,15 @@ class AthenaMainWindow(QMainWindow):
 
     def _on_logger_source_changed(self, idx: int) -> None:
         fmt = self.logger_combo.itemData(idx)
-        if fmt not in ("n1mm", "dxlog"):
+        if fmt not in ("n1mm", "dxlog", "wintest"):
             return
         self.active_logger = fmt
-        self.open_db_btn.setText("Open .dxn" if fmt == "dxlog" else "Open .s3db")
+        btn_labels = {
+            "n1mm": "Open .s3db",
+            "dxlog": "Open .dxn",
+            "wintest": "Open Win-Test",
+        }
+        self.open_db_btn.setText(btn_labels[fmt])
         target_db = self.db_paths.get(fmt)
         if target_db and os.path.exists(target_db):
             self._load_primary_db(target_db, force_format=fmt)
@@ -423,37 +431,48 @@ class AthenaMainWindow(QMainWindow):
             self.primary_contests = []
             self.contest_combo.clear()
             self.current_dataset = None
-            self.db_status_lbl.setText(f"No {fmt.upper()} database loaded")
+            self.db_status_lbl.setText(f"No {fmt.upper()} database/log loaded")
             self._render_all_views()
 
     def _browse_primary_db(self) -> None:
         if self.active_logger == "dxlog":
-            filt = "DXLog Database (*.dxn *.db *.sqlite);;N1MM+ Database (*.s3db);;All Files (*)"
+            filt = "DXLog Database (*.dxn *.db *.sqlite);;N1MM+ (*.s3db);;Win-Test (*.adi *.adif *.log *.cbr *.csv *.txt);;All Files (*)"
+        elif self.active_logger == "wintest":
+            filt = "Win-Test Exports (*.adi *.adif *.log *.cbr *.csv *.txt);;N1MM+ (*.s3db);;DXLog (*.dxn);;All Files (*)"
         else:
-            filt = "N1MM+ Database (*.s3db *.db);;DXLog Database (*.dxn);;All Files (*)"
+            filt = "N1MM+ Database (*.s3db *.db);;DXLog (*.dxn);;Win-Test (*.adi *.adif *.log *.cbr *.csv *.txt);;All Files (*)"
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open Contest Database (N1MM+ / DXLog)", "", filt
+            self, "Open Contest Database or Log (N1MM+ / DXLog / Win-Test)", "", filt
         )
         if path:
-            detected = detect_db_format(path)
-            if detected != self.active_logger:
-                self.active_logger = detected
-                self.logger_combo.blockSignals(True)
-                self.logger_combo.setCurrentIndex(1 if detected == "dxlog" else 0)
-                self.logger_combo.blockSignals(False)
-                self.open_db_btn.setText("Open .dxn" if detected == "dxlog" else "Open .s3db")
-            self.db_paths[detected] = path
-            self._load_primary_db(path, force_format=detected)
+            try:
+                detected = detect_db_format(path)
+                if detected != self.active_logger:
+                    self.active_logger = detected
+                    self.logger_combo.blockSignals(True)
+                    idx_map = {"n1mm": 0, "dxlog": 1, "wintest": 2}
+                    self.logger_combo.setCurrentIndex(idx_map[detected])
+                    self.logger_combo.blockSignals(False)
+                    self.open_db_btn.setText(
+                        "Open .dxn" if detected == "dxlog" else ("Open Win-Test" if detected == "wintest" else "Open .s3db")
+                    )
+                self.db_paths[detected] = path
+                self._load_primary_db(path, force_format=detected)
+            except Exception as exc:
+                QMessageBox.warning(self, "Unable to Open Contest Log", str(exc))
 
     def _browse_comp_db(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "Open Older Comparison Database",
+            "Open Older Comparison Database / Log",
             "",
-            "Contest Databases (*.s3db *.dxn *.db *.sqlite);;All Files (*)",
+            "Contest Logs & Databases (*.s3db *.dxn *.adi *.adif *.log *.cbr *.csv *.txt *.db *.sqlite);;All Files (*)",
         )
         if path:
-            self._load_comp_db(path)
+            try:
+                self._load_comp_db(path)
+            except Exception as exc:
+                QMessageBox.warning(self, "Unable to Open Comparison Log", str(exc))
 
     def _load_primary_db(self, db_path: str, force_format: Optional[LoggerFormat] = None) -> None:
         fmt = force_format or detect_db_format(db_path)

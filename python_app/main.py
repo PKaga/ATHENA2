@@ -192,20 +192,83 @@ def ensure_sample_dxlog_db(db_path: str) -> str:
     return db_path
 
 
+def ensure_sample_wintest_adif(adif_path: str) -> str:
+    """Create a realistic sample Win-Test ADIF export for comparison and exploration."""
+    os.makedirs(os.path.dirname(adif_path), exist_ok=True)
+    if os.path.exists(adif_path):
+        return adif_path
+
+    rng = random.Random(20251129)
+    start_dt = datetime(2025, 11, 29, 0, 0, 0)
+    ops = ["DL1ABC", "DL2XYZ", "DK4OP"]
+    prefixes = ["K", "JA", "DL", "G", "UA", "VE", "PY", "VK", "F", "I", "EA", "OH"]
+    adif_band = {"28": "10M", "21": "15M", "14": "20M", "7": "40M", "3.5": "80M", "1.8": "160M"}
+
+    lines = [
+        "Win-Test ADIF Export Sample",
+        "<ADIF_VER:5>3.1.0",
+        "<CONTEST_ID:6>CQWWCW",
+        "<EOH>",
+    ]
+    for h in range(44):
+        utc_hr = h % 24
+        band_weights = {
+            "28": 40 if 9 <= utc_hr <= 16 else 2,
+            "21": 46 if 8 <= utc_hr <= 18 else 5,
+            "14": 54 if 6 <= utc_hr <= 21 else 14,
+            "7": 42 if (utc_hr >= 19 or utc_hr <= 7) else 6,
+            "3.5": 35 if (utc_hr >= 20 or utc_hr <= 6) else 2,
+            "1.8": 12 if (utc_hr >= 21 or utc_hr <= 5) else 0,
+        }
+        for band, avg_rate in band_weights.items():
+            count = max(0, int(rng.gauss(avg_rate, max(2, avg_rate * 0.24))))
+            for _ in range(count):
+                ts = start_dt + timedelta(hours=h, minutes=rng.randint(0, 59), seconds=rng.randint(0, 59))
+                pfx = rng.choice(prefixes)
+                call = f"{pfx}{rng.randint(1, 9)}{chr(65 + rng.randint(0, 25))}{chr(65 + rng.randint(0, 25))}"
+                pts = 3 if pfx in ("K", "JA", "PY", "VK", "VE") else 1
+                op = rng.choice(ops)
+                b_str = adif_band[band]
+                freq_mhz = f"{float(band) + rng.uniform(0.01, 0.06):.3f}"
+                lines.append(
+                    f"<QSO_DATE:8>{ts.strftime('%Y%m%d')}"
+                    f"<TIME_ON:6>{ts.strftime('%H%M%S')}"
+                    f"<CALL:{len(call)}>{call}"
+                    f"<BAND:{len(b_str)}>{b_str}"
+                    f"<FREQ:{len(freq_mhz)}>{freq_mhz}"
+                    f"<MODE:2>CW"
+                    f"<APP_WINTEST_POINTS:1>{pts}"
+                    f"<OPERATOR:{len(op)}>{op}"
+                    f"<EOR>"
+                )
+
+    with open(adif_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    return adif_path
+
+
 def main() -> int:
     app = QApplication(sys.argv)
     base_dir = os.path.join(os.path.expanduser("~"), ".athena_n1mm")
     n1mm_db = ensure_sample_n1mm_db(os.path.join(base_dir, "cqww_sample.s3db"))
     dxlog_db = ensure_sample_dxlog_db(os.path.join(base_dir, "cqww_sample.dxn"))
+    wintest_log = ensure_sample_wintest_adif(os.path.join(base_dir, "cqww_2025_wintest.adi"))
 
     if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
         cli_db = sys.argv[1]
-        if detect_db_format(cli_db) == "dxlog":
+        fmt = detect_db_format(cli_db)
+        if fmt == "dxlog":
             dxlog_db = cli_db
+        elif fmt == "wintest":
+            wintest_log = cli_db
         else:
             n1mm_db = cli_db
 
-    win = AthenaMainWindow(initial_n1mm_db=n1mm_db, initial_dxlog_db=dxlog_db)
+    win = AthenaMainWindow(
+        initial_n1mm_db=n1mm_db,
+        initial_dxlog_db=dxlog_db,
+        initial_wintest_log=wintest_log,
+    )
     win.show()
     return app.exec_()
 

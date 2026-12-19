@@ -1,13 +1,16 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+import csv
+import io
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
 from typing import Dict, List, Literal, Optional, Tuple
 
 
-LoggerFormat = Literal["n1mm", "dxlog"]
+LoggerFormat = Literal["n1mm", "dxlog", "wintest"]
 
 BAND_ORDER = ["1.8", "3.5", "7", "14", "21", "28"]
 
@@ -32,6 +35,18 @@ def normalize_band(raw_band) -> str:
             return "28"
         if val in (50.0, 6):
             return "50"
+        if 1.8 <= val <= 2.0:
+            return "1.8"
+        if 3.5 <= val <= 4.0:
+            return "3.5"
+        if 7.0 <= val <= 7.3:
+            return "7"
+        if 14.0 <= val <= 14.35:
+            return "14"
+        if 21.0 <= val <= 21.45:
+            return "21"
+        if 28.0 <= val <= 29.7:
+            return "28"
         if 1800 <= val <= 2000:
             return "1.8"
         if 3500 <= val <= 4000:
@@ -68,7 +83,8 @@ class ContestMeta:
     @property
     def label(self) -> str:
         date_part = self.start_date[:10] if self.start_date else "Unknown"
-        tag = "DXLog" if self.source_format == "dxlog" else "N1MM+"
+        tag_map = {"dxlog": "DXLog", "wintest": "Win-Test", "n1mm": "N1MM+"}
+        tag = tag_map.get(self.source_format, "N1MM+")
         return f"{date_part} {self.contest_name} ({tag})".strip()
 
 
@@ -142,10 +158,8 @@ def _open_sqlite_readonly(db_path: str) -> Tuple[sqlite3.Connection, Optional[st
 def _parse_ts(raw_ts) -> Optional[datetime]:
     if raw_ts is None:
         return None
-    # Handle .NET / Windows ticks or Unix epoch if DXLog stored numeric timestamps
     if isinstance(raw_ts, (int, float)):
         if raw_ts > 600_000_000_000_000_000:
-            # .NET ticks since 0001-01-01
             return datetime(1, 1, 1) + timedelta(microseconds=raw_ts / 10)
         if raw_ts > 1_000_000_000:
             return datetime.utcfromtimestamp(raw_ts)
@@ -154,7 +168,10 @@ def _parse_ts(raw_ts) -> Optional[datetime]:
         "%Y-%m-%d %H:%M:%S.%f",
         "%Y-%m-%d %H:%M:%S",
         "%Y-%m-%d %H:%M",
+        "%Y-%m-%d %H%M%S",
+        "%Y-%m-%d %H%M",
         "%d.%m.%Y %H:%M:%S",
+        "%d.%m.%Y %H%M",
         "%Y%m%d %H%M%S",
         "%Y%m%d %H%M",
     ):
@@ -176,8 +193,16 @@ def _is_truthy_mult(val) -> int:
     return 1
 
 
+def _guess_prefix(call: str) -> str:
+    m = re.match(r"^([A-Z0-9]{1,3}?)(?=\d)", call.upper())
+    return m.group(1) if m else call[:2].upper()
+
+
 def detect_db_format(db_path: str) -> LoggerFormat:
     ext = os.path.splitext(db_path)[1].lower()
+    if ext in (".adi", ".adif", ".log", ".cbr", ".csv", ".txt", ".wt4", ".wtb"):
+        return "wintest"
+
     conn, tmp_path = _open_sqlite_readonly(db_path)
     try:
         tables = {
@@ -188,6 +213,8 @@ def detect_db_format(db_path: str) -> LoggerFormat:
             return "n1mm"
         if "QSO" in tables or "QSOS" in tables:
             return "dxlog"
+    except sqlite3.DatabaseError:
+        return "wintest"
     finally:
         conn.close()
         if tmp_path and os.path.exists(tmp_path):
@@ -195,9 +222,266 @@ def detect_db_format(db_path: str) -> LoggerFormat:
     return "dxlog" if ext == ".dxn" else "n1mm"
 
 
+def _parse_wintest_adif(text: str, file_path: str) -> Tuple[str, List[QsoRecord]]:
+    contest_name = os.path.splitext(os.path.basename(file_path))[0]
+    m_cname = re.search(r"<CONTEST_ID(?::\d+(?::[A-Z])?)?>([^<]+)", text, re.IGNORECASE)
+    if m_cname:
+        contest_name = m_cname.group(1).strip()
+
+    eoh_idx = re.search(r"<EOH>", text, re.IGNORECASE)
+    body = text[eoh_idx.end():] if eoh_idx else text
+    records = re.split(r"<EOR>", body, flags=re.IGNORECASE)
+
+    qsos: List[QsoRecord] = []
+    seen_mults = set()
+    tag_re = re.compile(r"<([A-Za-z0-9_]+):(\d+)(?::[A-Za-z])?>")
+
+    for rec in records:
+        if not rec.strip():
+            continue
+        fields: Dict[str, str] = {}
+        pos = 0
+        while True:
+            m = tag_re.search(rec, pos)
+            if not m:
+                break
+            tag = m.group(1).upper()
+            length = int(m.group(2))
+            start = m.end()
+            fields[tag] = rec[start:start + length].strip()
+            pos = start + length
+
+        qdate = fields.get("QSO_DATE", "")
+        qtime = fields.get("TIME_ON", "0000")
+        if len(qdate) != 8:
+            continue
+        qtime_padded = (qtime + "00")[:6]
+        dt = _parse_ts(f"{qdate} {qtime_padded}")
+        if not dt:
+            continue
+
+        call = fields.get("CALL", "").upper()
+        if not call:
+            continue
+
+        band = normalize_band(fields.get("BAND") or fields.get("FREQ") or "14")
+        try:
+            freq = float(fields.get("FREQ", "0") or 0) * 1000.0
+        except ValueError:
+            freq = 0.0
+
+        pts_raw = fields.get("APP_WINTEST_POINTS") or fields.get("POINTS") or fields.get("QSO_PTS")
+        try:
+            points = int(float(pts_raw)) if pts_raw else 2
+        except ValueError:
+            points = 2
+
+        pfx = (fields.get("COUNTRY") or fields.get("DXCC") or _guess_prefix(call)).upper()
+        mult_raw = fields.get("APP_WINTEST_MULT") or fields.get("MULT1")
+        if mult_raw is not None:
+            mults = _is_truthy_mult(mult_raw)
+        else:
+            key = (band, pfx)
+            if key not in seen_mults:
+                seen_mults.add(key)
+                mults = 1
+            else:
+                mults = 0
+
+        qsos.append(
+            QsoRecord(
+                ts=dt,
+                band=band,
+                call=call,
+                mode=fields.get("MODE", "CW").upper(),
+                points=points,
+                mults=mults,
+                operator=(fields.get("OPERATOR") or "OP1").upper(),
+                freq=freq,
+                country=pfx,
+                is_run=True,
+            )
+        )
+    return contest_name, qsos
+
+
+def _parse_wintest_cabrillo(text: str, file_path: str) -> Tuple[str, List[QsoRecord]]:
+    contest_name = os.path.splitext(os.path.basename(file_path))[0]
+    qsos: List[QsoRecord] = []
+    seen_mults = set()
+
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.upper().startswith("CONTEST:"):
+            contest_name = s.split(":", 1)[1].strip() or contest_name
+            continue
+        if not s.upper().startswith("QSO:"):
+            continue
+        parts = s.split()
+        if len(parts) < 9:
+            continue
+        # QSO: freq mode YYYY-MM-DD HHMM mycall rst exch theircall rst exch [tx]
+        freq_raw, mode, date_s, time_s = parts[1], parts[2], parts[3], parts[4]
+        dt = _parse_ts(f"{date_s} {time_s.zfill(4)}")
+        if not dt:
+            continue
+        band = normalize_band(freq_raw)
+        try:
+            freq = float(freq_raw)
+        except ValueError:
+            freq = 0.0
+        my_call = parts[5].upper()
+        their_call = parts[8].upper()
+        pfx = _guess_prefix(their_call)
+        key = (band, pfx)
+        mults = 1 if key not in seen_mults else 0
+        seen_mults.add(key)
+
+        qsos.append(
+            QsoRecord(
+                ts=dt,
+                band=band,
+                call=their_call,
+                mode=mode.upper(),
+                points=2,
+                mults=mults,
+                operator=my_call,
+                freq=freq,
+                country=pfx,
+                is_run=True,
+            )
+        )
+    return contest_name, qsos
+
+
+def _parse_wintest_csv(text: str, file_path: str) -> Tuple[str, List[QsoRecord]]:
+    contest_name = os.path.splitext(os.path.basename(file_path))[0]
+    sample = "\n".join(text.splitlines()[:5])
+    delimiter = ";" if sample.count(";") > sample.count(",") else (
+        "\t" if sample.count("\t") > sample.count(",") else ","
+    )
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+    rows = [r for r in reader if r and any(c.strip() for c in r)]
+    if not rows:
+        return contest_name, []
+
+    header = [c.strip().lower() for c in rows[0]]
+    has_header = any(k in header for k in ("call", "callsign", "date", "time", "band", "freq"))
+    data_rows = rows[1:] if has_header else rows
+
+    def col_idx(*names, default=None):
+        if not has_header:
+            return default
+        for n in names:
+            if n in header:
+                return header.index(n)
+        return default
+
+    qsos: List[QsoRecord] = []
+    seen_mults = set()
+
+    for r in data_rows:
+        if has_header:
+            i_date = col_idx("date", "qso_date", "qsodate", default=0)
+            i_time = col_idx("time", "utc", "time_on", default=1)
+            i_freq = col_idx("band", "freq", "frequency", default=2)
+            i_mode = col_idx("mode", default=3)
+            i_call = col_idx("call", "callsign", default=4)
+            i_pts = col_idx("points", "pts", default=None)
+            i_mult = col_idx("mult", "mult1", "ismult", default=None)
+            i_op = col_idx("operator", "op", default=None)
+        else:
+            if len(r) < 5:
+                continue
+            i_date, i_time, i_freq, i_mode, i_call = 0, 1, 2, 3, 4
+            i_pts = 7 if len(r) > 7 else None
+            i_mult = 8 if len(r) > 8 else None
+            i_op = 9 if len(r) > 9 else None
+
+        date_val = r[i_date].strip() if i_date is not None and i_date < len(r) else ""
+        time_val = r[i_time].strip() if i_time is not None and i_time < len(r) else "0000"
+        dt = _parse_ts(f"{date_val} {time_val}")
+        if not dt:
+            continue
+
+        call = r[i_call].strip().upper() if i_call is not None and i_call < len(r) else ""
+        if not call:
+            continue
+
+        band = normalize_band(r[i_freq] if i_freq is not None and i_freq < len(r) else "14")
+        mode = r[i_mode].strip().upper() if i_mode is not None and i_mode < len(r) else "CW"
+        pts = 2
+        if i_pts is not None and i_pts < len(r):
+            try:
+                pts = int(float(r[i_pts].strip() or 2))
+            except ValueError:
+                pts = 2
+        pfx = _guess_prefix(call)
+        if i_mult is not None and i_mult < len(r):
+            mults = _is_truthy_mult(r[i_mult])
+        else:
+            key = (band, pfx)
+            mults = 1 if key not in seen_mults else 0
+            seen_mults.add(key)
+
+        op = (
+            r[i_op].strip().upper()
+            if i_op is not None and i_op < len(r) and r[i_op].strip()
+            else "OP1"
+        )
+        qsos.append(
+            QsoRecord(
+                ts=dt,
+                band=band,
+                call=call,
+                mode=mode,
+                points=pts,
+                mults=mults,
+                operator=op,
+                country=pfx,
+                is_run=True,
+            )
+        )
+    return contest_name, qsos
+
+
+def _load_wintest_text_qsos(file_path: str) -> Tuple[str, List[QsoRecord]]:
+    ext = os.path.splitext(file_path)[1].lower()
+    if ext in (".wt4", ".wtb"):
+        raise ValueError(
+            "Win-Test .wt4/.wtb files are proprietary binary logs. Export via File -> Create log files (MAKELOG) to ADIF (.adi), Cabrillo (.log), or CSV (.csv) to load."
+        )
+    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+        text = f.read()
+
+    if "<EOH>" in text.upper() or "<EOR>" in text.upper() or "<QSO_DATE" in text.upper():
+        return _parse_wintest_adif(text, file_path)
+    if "QSO:" in text.upper() and ("START-OF-LOG:" in text.upper() or "CONTEST:" in text.upper()):
+        return _parse_wintest_cabrillo(text, file_path)
+    return _parse_wintest_csv(text, file_path)
+
+
 def list_contests_in_db(db_path: str, preferred_format: Optional[LoggerFormat] = None) -> List[ContestMeta]:
     if not os.path.exists(db_path):
         return []
+
+    fmt = preferred_format or detect_db_format(db_path)
+    ext = os.path.splitext(db_path)[1].lower()
+    if fmt == "wintest" or ext in (".adi", ".adif", ".log", ".cbr", ".csv", ".txt"):
+        cname, qsos = _load_wintest_text_qsos(db_path)
+        sdate = qsos[0].ts.strftime("%Y-%m-%d %H:%M:%S") if qsos else ""
+        return [
+            ContestMeta(
+                contest_nr=1,
+                contest_name=cname,
+                start_date=sdate,
+                db_path=db_path,
+                source_format="wintest",
+            )
+        ]
+
     conn, tmp_path = _open_sqlite_readonly(db_path)
     contests: List[ContestMeta] = []
     try:
@@ -207,7 +491,6 @@ def list_contests_in_db(db_path: str, preferred_format: Optional[LoggerFormat] =
             for row in cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
 
-        # Check N1MM+ schema first if present
         if "DXLOG" in tables and (preferred_format != "dxlog" or ("QSO" not in tables and "QSOS" not in tables)):
             if "CONTESTINSTANCE" in tables:
                 ci_tbl = tables["CONTESTINSTANCE"]
@@ -268,7 +551,6 @@ def list_contests_in_db(db_path: str, preferred_format: Optional[LoggerFormat] =
                     )
             return contests
 
-        # DXLog.net (.dxn) SQLite schema
         qso_tbl = tables.get("QSO") or tables.get("QSOS")
         if qso_tbl:
             qcols = {r[1].lower(): r[1] for r in cur.execute(f"PRAGMA table_info({qso_tbl})")}
@@ -393,6 +675,10 @@ def build_hourly_series(
 
 
 def load_contest_dataset(meta: ContestMeta) -> ContestDataset:
+    if meta.source_format == "wintest":
+        _, qsos = _load_wintest_text_qsos(meta.db_path)
+        return build_hourly_series(qsos, meta)
+
     conn, tmp_path = _open_sqlite_readonly(meta.db_path)
     qsos: List[QsoRecord] = []
     try:

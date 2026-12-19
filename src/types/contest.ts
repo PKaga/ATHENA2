@@ -14,7 +14,7 @@ export type NavView =
   | 'stream'
   | 'pyqt5';
 
-export type LoggerFormat = 'n1mm' | 'dxlog';
+export type LoggerFormat = 'n1mm' | 'dxlog' | 'wintest';
 
 export interface ContestMeta {
   id: string;

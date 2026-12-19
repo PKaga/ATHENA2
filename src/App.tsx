@@ -32,7 +32,7 @@ import {
 import {
   buildContestDataset,
   getDatasetTotal,
-  parseContestSqliteBuffer,
+  parseContestFileBuffer,
   parseN1mmUdpXml,
 } from './utils/n1mmParser';
 import {
@@ -192,7 +192,7 @@ export default function App() {
     setDbError(null);
     try {
       const buf = await file.arrayBuffer();
-      const { format, datasets: parsed } = await parseContestSqliteBuffer(
+      const { format, datasets: parsed } = await parseContestFileBuffer(
         buf,
         file.name,
         target === 'primary' ? loggerFormat : undefined
@@ -220,7 +220,7 @@ export default function App() {
       setDbError(
         err instanceof Error
           ? err.message
-          : 'Unable to parse N1MM+ (.s3db) or DXLog (.dxn) SQLite database.'
+          : 'Unable to parse N1MM+ (.s3db), DXLog (.dxn), or Win-Test (.adi/.log/.csv) file.'
       );
     }
   };
@@ -274,14 +274,14 @@ export default function App() {
       <input
         ref={primaryInputRef}
         type="file"
-        accept=".s3db,.dxn,.db,.sqlite"
+        accept=".s3db,.dxn,.adi,.adif,.log,.cbr,.csv,.txt,.wt4,.wtb,.db,.sqlite"
         onChange={(e) => handleUploadSqlite(e, 'primary')}
         className="hidden"
       />
       <input
         ref={compInputRef}
         type="file"
-        accept=".s3db,.dxn,.db,.sqlite"
+        accept=".s3db,.dxn,.adi,.adif,.log,.cbr,.csv,.txt,.wt4,.wtb,.db,.sqlite"
         onChange={(e) => handleUploadSqlite(e, 'comparison')}
         className="hidden"
       />
@@ -306,7 +306,7 @@ export default function App() {
               Athena Contest
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              N1MM+ &amp; DXLog · PyQt5
+              N1MM+, DXLog &amp; Win-Test
             </div>
           </div>
           <button
@@ -442,7 +442,13 @@ export default function App() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-500 whitespace-nowrap"
             >
               <Database className="w-3.5 h-3.5" />
-              <span>{loggerFormat === 'dxlog' ? 'Open .dxn' : 'Open .s3db'}</span>
+              <span>
+                {loggerFormat === 'dxlog'
+                  ? 'Open .dxn'
+                  : loggerFormat === 'wintest'
+                  ? 'Open Win-Test'
+                  : 'Open .s3db'}
+              </span>
             </button>
             <a
               href="/athena_n1mm_pyqt5.zip"
@@ -458,7 +464,7 @@ export default function App() {
 
         {/* Athena Workspace Control Strip */}
         <div className="px-4 py-2.5 bg-slate-100/80 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
-          {/* Switchable Database Program Toggle: N1MM+ vs DXLog */}
+          {/* Switchable Database Program Toggle: N1MM+ vs DXLog vs Win-Test */}
           <div
             role="group"
             aria-label="Database program source"
@@ -485,6 +491,17 @@ export default function App() {
               style={loggerFormat === 'dxlog' ? { backgroundColor: theme.accent } : undefined}
             >
               DXLog (.dxn)
+            </button>
+            <button
+              onClick={() => handleSwitchLogger('wintest')}
+              className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
+                loggerFormat === 'wintest'
+                  ? 'text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              style={loggerFormat === 'wintest' ? { backgroundColor: theme.accent } : undefined}
+            >
+              Win-Test (.adi/.log)
             </button>
           </div>
 
