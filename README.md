@@ -18,3 +18,5 @@ cd python_app
 pip install -r requirements.txt
 python main.py
 
+A usermanual is included as word document.
+
