@@ -1,3 +1,6 @@
+<img width="1920" height="1040" alt="image" src="https://github.com/user-attachments/assets/5b7e4a6f-5ea6-4bc2-aede-51c8feb18673" />
+
+
 Athena Contest Analytics — N1MM+ & DXLog.net (PyQt5)
 A high-contrast PyQt5 desktop analytics suite modeled after Athena with switchable database support for N1MM Logger+ (.s3db) and DXLog.net (.dxn) SQLite contest logs, plus real-time UDP broadcast streaming.
 
